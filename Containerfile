@@ -5,7 +5,7 @@ FROM debian:stable-slim AS base-debian
 
 RUN apt-get update && apt-get install --assume-yes --no-install-recommends \
 	locales curl ca-certificates git podman crun uidmap catatonit passt \
-	libcap2-bin
+	libcap2-bin golang-go python3 python3-venv nodejs
 
 # Debian ships newuidmap/newgidmap setuid-root but built without
 # capability support, so inside a rootless container they can't write
@@ -36,7 +36,7 @@ ENV _CONTAINERS_USERNS_CONFIGURED=""
 # /home/podman/.local/share/containers, which can't be undone here.
 FROM quay.io/podman/stable AS base-podman
 
-RUN dnf install --assumeyes git-core && dnf clean all
+RUN dnf install --assumeyes git-core golang python3 nodejs && dnf clean all
 
 # `./run` expects uid 1000 to be claude, with its home in /home/claude.
 RUN usermod --login claude --home /home/claude --move-home podman && \
@@ -48,6 +48,11 @@ COPY --chown=claude:claude podman-storage.conf /home/claude/.config/containers/s
 FROM base-${BASE}
 
 ENV LANG=C.UTF-8
+
+# Let `npm install -g` (podman base only; debian has no npm) and
+# `go install` work as claude. The claude installer uses .local/bin too.
+ENV NPM_CONFIG_PREFIX=/home/claude/.local
+ENV PATH=/home/claude/.local/bin:/home/claude/go/bin:$PATH
 
 USER claude
 
